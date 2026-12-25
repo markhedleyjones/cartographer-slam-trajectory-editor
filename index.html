@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Edit and export a 2D Cartographer .pbstream in your browser or practise aligning submaps in a simulated corridor.">
 <title>Cartographer SLAM Trajectory Editor</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #14181d; font-family: sans-serif; color: #cfd6dd; }
@@ -104,14 +105,14 @@
   <p id="guide" hidden><strong>Simulated corridor</strong>Choose <b>Optimise</b> to align six submaps with the first one. Choose <b>Reset</b> to see the original bend.</p>
   <h2>Optimise</h2>
   <div id="pinInfo" class="muted">0 fixed, 0 floating</div>
-  <p id="pinTip" class="tip">Fix the submaps you trust, then optimise &mdash; it shifts the floating ones to match.</p>
+  <p id="pinTip" class="tip">Fix any correctly placed submaps, then optimise to align the rest.</p>
   <button id="optBtn" class="primary wide">Optimise</button>
   <div class="row">
     <button id="clearPins">Clear fixed</button>
     <button id="resetBtn">Reset</button>
   </div>
   <div id="optInfo" class="muted" role="status"></div>
-  <button id="exportBtn" class="primary wide" title="download a corrected .pbstream">
+  <button id="exportBtn" class="primary wide" title="Download a corrected copy of your map">
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M8 11l4 4 4-4"/><path d="M5 20h14"/></svg> Export .pbstream</button>
   <div id="exportInfo" class="muted" role="status"></div>
   <h2>Selection</h2>
@@ -145,12 +146,13 @@
 <main id="drop">
   <div class="dz">
     <h1>Cartographer SLAM Trajectory Editor</h1>
-    <p>Drop a Cartographer <code>.pbstream</code> here, or</p>
+    <p>Drop a 2D Cartographer <code>.pbstream</code> here</p>
     <input id="fileInput" type="file" accept=".pbstream" hidden>
     <button class="btn" id="chooseFile">Choose a file</button>
     <p id="fileError" role="alert"></p>
     <button class="btn" id="resume" hidden>Return to current map</button>
-    <p class="hint">Everything runs in your browser &mdash; nothing is uploaded.</p>
+    <p class="hint">Edit and export a copy in your browser. Your file stays on this device.</p>
+    <p>Practise on a simulated corridor.</p>
     <button class="btn" id="openExample">Try demo</button>
     <div><a class="back" href="/projects/cartographer-slam-trajectory-editor">About</a></div>
   </div>
@@ -379,21 +381,21 @@ function runOptimise() {
     const options = model.example && pinned.size ? {anchorW: 0} : {};
     const res = Solve.solve(posesArray(), EDGES, pinned, options);
     res.poses.forEach((p, i) => { const s = byIndex(i); if (s) { s.x = p[0]; s.y = p[1]; s.yaw = p[2]; } });
-    document.getElementById('optInfo').textContent = `moved ${free} free, kept ${pinned.size} fixed · rms ${res.rmsBefore.toFixed(3)} → ${res.rmsAfter.toFixed(3)}`;
+    document.getElementById('optInfo').textContent = `Optimised ${free} submaps, kept ${pinned.size} fixed. RMS error: ${res.rmsBefore.toFixed(3)} → ${res.rmsAfter.toFixed(3)}`;
     showSel(); draw();
   }, 16);
 }
 document.getElementById('optBtn').onclick = async () => {
   if (!MODEL) return;
   if (ORIG.length - pinned.size <= 0) {
-    document.getElementById('optInfo').textContent = `all ${ORIG.length} fixed — clear or unfix some to give the optimiser room`;
+    document.getElementById('optInfo').textContent = `All ${ORIG.length} submaps are fixed. Unfix at least one before optimising.`;
     return;
   }
   if (pinned.size === 0) {
     const ok = await confirmModal(
       '<b>No submaps are fixed.</b>' +
-      '<p>Optimise will reshape the whole map to best satisfy the pose-graph constraints, anchored only weakly to the current poses.</p>' +
-      '<p class="tip">Tip: fix the submaps you know are correctly placed first &mdash; the optimiser then shifts the remaining floating submaps to match them.</p>',
+      '<p>Optimising now can move every submap, including ones you placed by hand.</p>' +
+      '<p class="tip">To keep a submap in place, choose Cancel, select it and tick Fixed.</p>',
       'Optimise anyway');
     if (!ok) return;
   }
@@ -630,7 +632,7 @@ async function handleFile(file) {
     openModel(model, file.name);
   } catch (e) {
     setDrop('idle');
-    fileError.textContent = 'error: ' + e.message;
+    fileError.textContent = `Could not open ${file.name}. Choose a valid 2D Cartographer .pbstream file.`;
     document.getElementById('chooseFile').focus();
   }
   fileInput.value = '';
